@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 1. 爆款标题 (线索表)
+model Topic {
+  id                 Int      @id @default(autoincrement())
+  originalMpName     String   // 来源公众号
+  title              String
+  url                String?  // 原文链接
+  readCount          Int      @default(0) // Excel 中的阅读数
+  likeCount          Int      @default(0)
+
+  // 自动化配置
+  isAutoProcessed    Boolean  @default(false)
+
+  // 全局流水线状态：NEW, FETCHED (已抓素材), IN_REVIEW (AI已写完/待审), DISTRIBUTED (已分发)
+  pipelineStatus     String   @default("NEW")
+
+  sourceArticles     SourceArticle[]
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  @@map("topics")
+}
+
+// 2. 素材文章 (中间池 - 只要 Excel 阅读数 > 1000 必存)
+model SourceArticle {
+  id              Int      @id @default(autoincrement())
+  topicId         Int
+  topic           Topic    @relation(fields: [topicId], references: [id])
+
+  mpName          String   // 公众号名称
+  title           String   // 文章标题
+  url             String   // 原文链接
+  content         String   // 文章摘要
+  latestReadCount Int      @default(0)  // 最新阅读数
+  publishedAt     DateTime // 发布时间
+
+  status          String   @default("UNUSED") // UNUSED, USED
+
+  drafts          DraftArticle[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  @@map("source_articles")
+}
+
+// 4. 草稿文章管理（草稿箱）
+model DraftArticle {
+  id          Int      @id @default(autoincrement())
+  sourceId    Int      // 关联 SourceArticle
+  title       String
+  htmlContent String   // 富文本内容
+  status      String   @default("PENDING_REVIEW") // PENDING_REVIEW, APPROVED, PUBLISHED
+
+  source       SourceArticle @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  dispatchJobs DispatchJob[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  @@map("draft_articles")
+}
+
+// 5. API调用日志
+model ApiCallLog {
+  id              Int      @id @default(autoincrement())
+  
+  // API基本信息
+  apiType         String   // "SYSTEM" | "EXTERNAL"
+  feature         String   // 功能名称："拉取素材"、"Excel导入"等
+  apiName         String   // API名称："搜一搜文章搜索API"
+  apiUrl          String   // 完整URL
+  httpMethod      String   // GET/POST/DELETE等
+  
+  // 请求/响应数据
+  requestPayload  String   // JSON字符串
+  responsePayload String?  // JSON字符串
+  
+  // 执行结果
+  status          String   // "SUCCESS" | "FAILED"
+  errorMessage    String?
+  httpStatusCode  Int?     // HTTP状态码
+  
+  // 性能和成本
+  duration        Int?     // 耗时（毫秒）
+  costMoney       Float?   // 消费金额
+  remainMoney     Float?   // 剩余余额
+  
+  // 额外信息
+  metadata        String?  // 其他元数据JSON
+  
+  createdAt       DateTime @default(now())
+  
+  @@map("api_call_logs")
+  @@index([apiType])
+  @@index([feature])
+  @@index([status])
+  @@index([createdAt])
+}
+
+// 4. 渠道与分发 (占位)
+model Channel {
+  id          Int      @id @default(autoincrement())
+  name        String
+  appId       String   @unique
+  appSecret   String
+  dispatchJobs DispatchJob[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@map("channels")
+}
+
+model DispatchJob {
+  id          Int      @id @default(autoincrement())
+  draftId     Int
+  draft       DraftArticle @relation(fields: [draftId], references: [id])
+  channelId   Int
+  channel     Channel      @relation(fields: [channelId], references: [id])
+  status      String   // SUCCESS, FAILURE, PENDING
+  resultMsg   String?
+  htmlContent String?  // 文章HTML内容
+  createdAt   DateTime @default(now())
+  @@map("dispatch_jobs")
+}
