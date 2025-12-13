@@ -497,8 +497,8 @@ export default function AIDraftsPage() {
 
             {/* Split Panel */}
             <div className="flex-1 flex gap-4 min-h-0 overflow-hidden">
-              {/* Left: Editor */}
-              <Card className="flex-1 overflow-hidden">
+              {/* Left: Editor - 60% width */}
+              <Card className="flex-[3] overflow-hidden">
                 <CardContent className="p-4 h-full flex flex-col">
                   <h3 className="font-semibold mb-3 text-sm text-muted-foreground">
                     {editMode === 'visual' ? '📝 编辑器' : '💻 HTML源码'}
@@ -521,8 +521,8 @@ export default function AIDraftsPage() {
                 </CardContent>
               </Card>
 
-              {/* Right: Live Preview */}
-              <Card className="flex-1 overflow-hidden">
+              {/* Right: Live Preview - 40% width */}
+              <Card className="flex-[2] overflow-hidden">
                 <CardContent className="p-4 h-full flex flex-col bg-gray-50 dark:bg-gray-900">
                   <div className="flex items-center justify-between mb-3">
                     <h3 className="font-semibold text-sm text-muted-foreground">
@@ -534,8 +534,8 @@ export default function AIDraftsPage() {
                   </div>
 
                   {/* Mobile Preview Frame */}
-                  <div className="flex-1 flex items-center justify-center overflow-auto">
-                    <div className="max-w-[375px] w-full bg-white dark:bg-gray-800 rounded-lg shadow-2xl overflow-hidden">
+                  <div className="flex-1 flex justify-center overflow-auto">
+                    <div className="max-w-[375px] w-full h-fit bg-white dark:bg-gray-800 rounded-lg shadow-2xl overflow-hidden my-auto">
                       {/* Status Bar */}
                       <div className="h-6 bg-gray-100 dark:bg-gray-700 flex items-center justify-between px-4 text-xs text-gray-500">
                         <span>9:41</span>
@@ -544,8 +544,15 @@ export default function AIDraftsPage() {
                         </div>
                       </div>
 
-                      {/* Content */}
-                      <div className="overflow-auto max-h-[calc(100vh-24rem)]">
+                      {/* Content - Adaptive height based on cards collapsed state */}
+                      <div
+                        className="overflow-auto"
+                        style={{
+                          maxHeight: cardsCollapsed
+                            ? 'calc(100vh - 16rem)'  // More space when collapsed
+                            : 'calc(100vh - 32rem)'  // Less space when expanded
+                        }}
+                      >
                         <iframe
                           srcDoc={htmlContent}
                           className="w-full min-h-[600px] border-0"
