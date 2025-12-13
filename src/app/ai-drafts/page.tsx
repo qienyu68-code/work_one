@@ -58,6 +58,8 @@ export default function AIDraftsPage() {
   const [filteredDrafts, setFilteredDrafts] = useState<DraftArticle[]>([])
   const [cardsCollapsed, setCardsCollapsed] = useState(false)
   const [showResetDialog, setShowResetDialog] = useState(false)
+  const [showApproveDialog, setShowApproveDialog] = useState(false)
+  const [showRejectDialog, setShowRejectDialog] = useState(false)
 
   const editorRef = useRef<HTMLDivElement>(null)
   const isInitializing = useRef(false)
@@ -213,12 +215,14 @@ export default function AIDraftsPage() {
     }, 0)
   }, [originalContent, editMode])
 
-  const handleApprove = async () => {
+  const handleApproveClick = () => {
     if (!selectedDraftId) return
+    setShowApproveDialog(true)
+  }
 
-    if (!confirm('确定通过此草稿吗？通过后将创建分发任务。')) {
-      return
-    }
+  const handleApproveConfirm = async () => {
+    setShowApproveDialog(false)
+    if (!selectedDraftId) return
 
     try {
       setSaving(true)
@@ -226,27 +230,37 @@ export default function AIDraftsPage() {
         method: 'POST',
       })
 
+      const data = await res.json()
+
       if (res.ok) {
-        alert('草稿已通过，分发任务已创建')
+        setTimeout(() => {
+          alert('草稿已通过，分发任务已创建')
+        }, 100)
         await fetchDrafts()
+        setSelectedDraftId(null)
       } else {
-        const data = await res.json()
-        alert(data.error || '操作失败')
+        setTimeout(() => {
+          alert(`通过失败: ${data.error || '未知错误'}`)
+        }, 100)
       }
     } catch (error) {
-      console.error('Failed to approve:', error)
-      alert('操作失败，请重试')
+      console.error('Approve failed:', error)
+      setTimeout(() => {
+        alert('通过失败，请重试')
+      }, 100)
     } finally {
       setSaving(false)
     }
   }
 
-  const handleReject = async () => {
+  const handleRejectClick = () => {
     if (!selectedDraftId) return
+    setShowRejectDialog(true)
+  }
 
-    if (!confirm('确定拒绝此草稿吗？')) {
-      return
-    }
+  const handleRejectConfirm = async () => {
+    setShowRejectDialog(false)
+    if (!selectedDraftId) return
 
     try {
       setSaving(true)
@@ -255,15 +269,21 @@ export default function AIDraftsPage() {
       })
 
       if (res.ok) {
-        alert('草稿已拒绝')
+        setTimeout(() => {
+          alert('草稿已拒绝')
+        }, 100)
         await fetchDrafts()
       } else {
         const data = await res.json()
-        alert(data.error || '操作失败')
+        setTimeout(() => {
+          alert(`拒绝失败: ${data.error || '未知错误'}`)
+        }, 100)
       }
     } catch (error) {
-      console.error('Failed to reject:', error)
-      alert('操作失败，请重试')
+      console.error('Reject failed:', error)
+      setTimeout(() => {
+        alert('拒绝失败，请重试')
+      }, 100)
     } finally {
       setSaving(false)
     }
@@ -485,11 +505,11 @@ export default function AIDraftsPage() {
                 </Button>
                 {selectedDraft.status === 'PENDING_REVIEW' && (
                   <>
-                    <Button variant="destructive" size="sm" onClick={handleReject}>
+                    <Button variant="destructive" size="sm" onClick={handleRejectClick}>
                       <X className="w-4 h-4 mr-1" />
                       拒绝
                     </Button>
-                    <Button variant="default" size="sm" onClick={handleApprove}>
+                    <Button variant="default" size="sm" onClick={handleApproveClick}>
                       <Check className="w-4 h-4 mr-1" />
                       通过
                     </Button>
@@ -584,6 +604,42 @@ export default function AIDraftsPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction onClick={handleResetConfirm}>
+              确定
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Approve Confirmation Dialog */}
+      <AlertDialog open={showApproveDialog} onOpenChange={setShowApproveDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认通过</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定通过此草稿吗？通过后将创建分发任务。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleApproveConfirm}>
+              确定
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Reject Confirmation Dialog */}
+      <AlertDialog open={showRejectDialog} onOpenChange={setShowRejectDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认拒绝</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定拒绝此草稿吗？拒绝后草稿状态将变更为已拒绝。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRejectConfirm}>
               确定
             </AlertDialogAction>
           </AlertDialogFooter>
