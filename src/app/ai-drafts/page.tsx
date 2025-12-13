@@ -60,6 +60,7 @@ export default function AIDraftsPage() {
   const [showResetDialog, setShowResetDialog] = useState(false)
   const [showApproveDialog, setShowApproveDialog] = useState(false)
   const [showRejectDialog, setShowRejectDialog] = useState(false)
+  const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
 
   const editorRef = useRef<HTMLDivElement>(null)
   const isInitializing = useRef(false)
@@ -120,6 +121,16 @@ export default function AIDraftsPage() {
 
     setFilteredDrafts(filtered)
   }, [drafts, searchQuery, statusFilter])
+
+  // Auto-dismiss message after 3 seconds
+  useEffect(() => {
+    if (message) {
+      const timer = setTimeout(() => {
+        setMessage(null)
+      }, 3000)
+      return () => clearTimeout(timer)
+    }
+  }, [message])
 
   const handleContentChange = (newContent: string) => {
     if (isInitializing.current) return
@@ -233,21 +244,15 @@ export default function AIDraftsPage() {
       const data = await res.json()
 
       if (res.ok) {
-        setTimeout(() => {
-          alert('草稿已通过，分发任务已创建')
-        }, 100)
+        setMessage({ type: 'success', text: '草稿已通过，分发任务已创建' })
         await fetchDrafts()
         setSelectedDraftId(null)
       } else {
-        setTimeout(() => {
-          alert(`通过失败: ${data.error || '未知错误'}`)
-        }, 100)
+        setMessage({ type: 'error', text: `通过失败: ${data.error || '未知错误'}` })
       }
     } catch (error) {
       console.error('Approve failed:', error)
-      setTimeout(() => {
-        alert('通过失败，请重试')
-      }, 100)
+      setMessage({ type: 'error', text: '通过失败，请重试' })
     } finally {
       setSaving(false)
     }
@@ -269,21 +274,15 @@ export default function AIDraftsPage() {
       })
 
       if (res.ok) {
-        setTimeout(() => {
-          alert('草稿已拒绝')
-        }, 100)
+        setMessage({ type: 'success', text: '草稿已拒绝' })
         await fetchDrafts()
       } else {
         const data = await res.json()
-        setTimeout(() => {
-          alert(`拒绝失败: ${data.error || '未知错误'}`)
-        }, 100)
+        setMessage({ type: 'error', text: `拒绝失败: ${data.error || '未知错误'}` })
       }
     } catch (error) {
       console.error('Reject failed:', error)
-      setTimeout(() => {
-        alert('拒绝失败，请重试')
-      }, 100)
+      setMessage({ type: 'error', text: '拒绝失败，请重试' })
     } finally {
       setSaving(false)
     }
@@ -320,6 +319,23 @@ export default function AIDraftsPage() {
 
   return (
     <MainLayout title="AI 创作" description="AI草稿编辑与预览">
+      {/* Message Toast */}
+      {message && (
+        <div
+          className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg transition-all ${message.type === 'success'
+            ? 'bg-green-500 text-white'
+            : 'bg-red-500 text-white'
+            }`}
+          onClick={() => setMessage(null)}
+        >
+          <div className="flex items-center gap-2">
+            {message.type === 'success' ? '✅' : '❌'}
+            <span>{message.text}</span>
+            <button className="ml-2 hover:opacity-80" onClick={() => setMessage(null)}>×</button>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-col h-[calc(100vh-8rem)] gap-4">
         {/* Collapsible Top Section */}
         {!cardsCollapsed ? (

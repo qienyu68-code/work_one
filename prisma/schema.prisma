@@ -101,15 +101,18 @@ model ApiCallLog {
   @@index([createdAt])
 }
 
-// 4. 渠道与分发 (占位)
+// 4. 渠道与分发 (公众号配置)
 model Channel {
-  id          Int      @id @default(autoincrement())
-  name        String
-  appId       String   @unique
-  appSecret   String
-  dispatchJobs DispatchJob[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                 Int      @id @default(autoincrement())
+  name               String   // 公众号名称
+  appId              String   @unique // 开发者ID
+  appSecret          String   // 开发者密码
+  fanCommentEnabled  Int      @default(0) // 粉丝评论: 0=所有人可评论, 1=仅粉丝可评论
+  commentEnabled     Int      @default(1) // 评论功能: 0=关闭, 1=开启
+  declareOriginal    String   @default("0") // 原创声明: "0"=不声明, "1"=声明
+  dispatchJobs       DispatchJob[]
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
   @@map("channels")
 }
 
