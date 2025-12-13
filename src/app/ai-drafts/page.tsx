@@ -7,6 +7,16 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
   Check, X, Save, Code, Eye, Maximize2,
   ChevronLeft, ChevronRight, Loader2,
   RotateCcw, Download, Bold, Italic,
@@ -47,8 +57,10 @@ export default function AIDraftsPage() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [filteredDrafts, setFilteredDrafts] = useState<DraftArticle[]>([])
   const [cardsCollapsed, setCardsCollapsed] = useState(false)
+  const [showResetDialog, setShowResetDialog] = useState(false)
 
   const editorRef = useRef<HTMLDivElement>(null)
+  const isInitializing = useRef(false)
 
   const fetchDrafts = useCallback(async () => {
     try {
@@ -76,9 +88,18 @@ export default function AIDraftsPage() {
         setHasChanges(false)
         setHistory([draft.htmlContent])
         setHistoryIndex(0)
+
+        // Initialize editor content
+        if (editorRef.current && editMode === 'visual') {
+          isInitializing.current = true
+          editorRef.current.innerHTML = draft.htmlContent
+          setTimeout(() => {
+            isInitializing.current = false
+          }, 100)
+        }
       }
     }
-  }, [selectedDraftId, drafts])
+  }, [selectedDraftId, drafts, editMode])
 
   useEffect(() => {
     let filtered = drafts
@@ -99,6 +120,8 @@ export default function AIDraftsPage() {
   }, [drafts, searchQuery, statusFilter])
 
   const handleContentChange = (newContent: string) => {
+    if (isInitializing.current) return
+
     setHtmlContent(newContent)
     setHasChanges(newContent !== originalContent)
 
@@ -154,12 +177,41 @@ export default function AIDraftsPage() {
     }
   }
 
-  const handleReset = () => {
-    if (confirm('确定要重置所有修改吗？')) {
+  const handleResetClick = useCallback((e?: React.MouseEvent) => {
+    e?.preventDefault()
+    e?.stopPropagation()
+
+    if (isInitializing.current) {
+      return
+    }
+
+    setShowResetDialog(true)
+  }, [])
+
+  const handleResetConfirm = useCallback(() => {
+    setShowResetDialog(false)
+
+    // Mark as initializing
+    isInitializing.current = true
+
+    // Batch all state updates together
+    setTimeout(() => {
       setHtmlContent(originalContent)
       setHasChanges(false)
-    }
-  }
+      setHistory([originalContent])
+      setHistoryIndex(0)
+
+      // Update DOM for visual mode
+      if (editMode === 'visual' && editorRef.current) {
+        editorRef.current.innerHTML = originalContent
+      }
+
+      // Reset flag after all updates
+      setTimeout(() => {
+        isInitializing.current = false
+      }, 100)
+    }, 0)
+  }, [originalContent, editMode])
 
   const handleApprove = async () => {
     if (!selectedDraftId) return
@@ -410,7 +462,7 @@ export default function AIDraftsPage() {
                   {hasChanges ? '未保存' : lastSaved ? `已保存 ${format(lastSaved, 'HH:mm:ss')}` : ''}
                 </span>
                 {hasChanges && (
-                  <Button variant="ghost" size="sm" onClick={handleReset}>
+                  <Button variant="ghost" size="sm" onClick={handleResetClick}>
                     <RotateCcw className="w-4 h-4 mr-1" />
                     重置
                   </Button>
@@ -444,7 +496,7 @@ export default function AIDraftsPage() {
             </div>
 
             {/* Split Panel */}
-            <div className="flex-1 flex gap-4 min-h-0">
+            <div className="flex-1 flex gap-4 min-h-0 overflow-hidden">
               {/* Left: Editor */}
               <Card className="flex-1 overflow-hidden">
                 <CardContent className="p-4 h-full flex flex-col">
@@ -463,7 +515,6 @@ export default function AIDraftsPage() {
                       contentEditable
                       suppressContentEditableWarning
                       onInput={(e) => handleContentChange(e.currentTarget.innerHTML)}
-                      dangerouslySetInnerHTML={{ __html: htmlContent }}
                       className="flex-1 p-4 border rounded-md overflow-auto focus:outline-none focus:ring-2 focus:ring-primary prose prose-sm max-w-none"
                     />
                   )}
@@ -510,6 +561,24 @@ export default function AIDraftsPage() {
           </div>
         )}
       </div>
+
+      {/* Reset Confirmation Dialog */}
+      <AlertDialog open={showResetDialog} onOpenChange={setShowResetDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>确认重置</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定要重置所有修改吗？此操作将恢复到原始内容，所有未保存的更改将丢失。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction onClick={handleResetConfirm}>
+              确定
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </MainLayout>
   )
 }
