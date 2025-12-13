@@ -398,26 +398,29 @@ export default function AIDraftsPage() {
               )}
             </div>
           </>
-        ) : (
-          <div className="flex items-center justify-center py-2 border-b">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCardsCollapsed(false)}
-              className="h-8"
-            >
-              <ChevronDown className="w-4 h-4 mr-1" />
-              展开草稿列表
-            </Button>
-          </div>
-        )}
+        ) : null}
 
         {/* Editor Section */}
         {selectedDraft && (
           <div className="flex-1 flex flex-col min-h-0">
             {/* Toolbar */}
-            <div className="flex items-center justify-between mb-3 pb-3 border-b">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between mb-2 pb-2 border-b">
+              <div className="flex items-center gap-1.5">
+                {/* Show expand button when cards are collapsed */}
+                {cardsCollapsed && (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setCardsCollapsed(false)}
+                      className="h-7 w-7"
+                      title="展开草稿列表"
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                    </Button>
+                    <div className="h-5 w-px bg-border mx-1" />
+                  </>
+                )}
                 <Button
                   variant={editMode === 'visual' ? 'default' : 'outline'}
                   size="sm"
