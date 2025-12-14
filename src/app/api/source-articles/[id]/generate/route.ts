@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { COZE_API_CONFIG } from '@/lib/coze-api-config'
+import { logApiCall } from '@/lib/api-logger'
 
 export async function POST(
     request: NextRequest,
@@ -36,6 +37,9 @@ export async function POST(
             },
         }
 
+        // 记录开始时间
+        const startTime = Date.now()
+
         const response = await fetch(cozeApiUrl, {
             method: 'POST',
             headers: {
@@ -46,6 +50,20 @@ export async function POST(
         })
 
         if (!response.ok) {
+            const duration = Date.now() - startTime
+            // 记录失败日志
+            await logApiCall({
+                apiType: 'EXTERNAL',
+                feature: 'AI内容创作',
+                apiName: 'Coze AI创作Workflow',
+                apiUrl: cozeApiUrl,
+                httpMethod: 'POST',
+                requestPayload: requestBody,
+                status: 'FAILED',
+                errorMessage: `HTTP ${response.status}: ${response.statusText}`,
+                httpStatusCode: response.status,
+                duration,
+            })
             throw new Error(`Coze API error: ${response.status}`)
         }
 
@@ -91,7 +109,23 @@ export async function POST(
             }
         }
 
+        // 计算总耗时
+        const duration = Date.now() - startTime
+
         if (!htmlContent) {
+            // 记录失败日志
+            await logApiCall({
+                apiType: 'EXTERNAL',
+                feature: 'AI内容创作',
+                apiName: 'Coze AI创作Workflow',
+                apiUrl: cozeApiUrl,
+                httpMethod: 'POST',
+                requestPayload: requestBody,
+                status: 'FAILED',
+                errorMessage: 'AI创作失败：未获取到内容',
+                httpStatusCode: 200,
+                duration,
+            })
             return NextResponse.json(
                 { error: 'AI创作失败：未获取到内容' },
                 { status: 500 }
@@ -120,6 +154,28 @@ export async function POST(
             data: { pipelineStatus: 'IN_REVIEW' },
         })
 
+        // 记录成功日志
+        await logApiCall({
+            apiType: 'EXTERNAL',
+            feature: 'AI内容创作',
+            apiName: 'Coze AI创作Workflow',
+            apiUrl: cozeApiUrl,
+            httpMethod: 'POST',
+            requestPayload: requestBody,
+            responsePayload: {
+                htmlContentLength: htmlContent.length,
+                draftId: draftArticle.id,
+            },
+            status: 'SUCCESS',
+            httpStatusCode: 200,
+            duration,
+            metadata: {
+                sourceArticleId: sourceArticleId,
+                draftArticleId: draftArticle.id,
+                topicId: sourceArticle.topicId,
+            },
+        })
+
         return NextResponse.json({
             success: true,
             message: 'AI创作完成',
@@ -129,6 +185,27 @@ export async function POST(
         })
     } catch (error) {
         console.error('AI generation error:', error)
+
+        // 记录异常时的API日志
+        try {
+            await logApiCall({
+                apiType: 'EXTERNAL',
+                feature: 'AI内容创作',
+                apiName: 'Coze AI创作Workflow',
+                apiUrl: `${COZE_API_CONFIG.baseUrl}/v1/workflow/stream_run`,
+                httpMethod: 'POST',
+                requestPayload: {
+                    workflow_id: COZE_API_CONFIG.workflowId,
+                    error: '请求构建失败或网络异常',
+                },
+                status: 'FAILED',
+                errorMessage: error instanceof Error ? error.message : String(error),
+                httpStatusCode: 0,
+            })
+        } catch (logError) {
+            console.error('Failed to log API call:', logError)
+        }
+
         return NextResponse.json(
             { error: `AI创作失败: ${error instanceof Error ? error.message : String(error)}` },
             { status: 500 }

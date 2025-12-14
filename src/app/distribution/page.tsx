@@ -43,6 +43,10 @@ export default function DistributionPage() {
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [deleting, setDeleting] = useState(false)
 
+  // 分发状态
+  const [dispatching, setDispatching] = useState(false)
+  const [dispatchingIds, setDispatchingIds] = useState<number[]>([])
+
   useEffect(() => {
     fetchJobs()
   }, [searchQuery, statusFilter]) // 当搜索或筛选变化时重新获取
@@ -115,6 +119,72 @@ export default function DistributionPage() {
     )
   }
 
+  // 单个任务分发
+  const handleDispatch = async (jobId: number) => {
+    try {
+      setDispatchingIds(prev => [...prev, jobId])
+      setDispatching(true)
+
+      const res = await fetch(`/api/dispatch-jobs/${jobId}/dispatch`, {
+        method: 'POST',
+      })
+
+      const data = await res.json()
+
+      if (data.success) {
+        alert('分发成功！')
+      } else {
+        alert(`分发失败: ${data.error || data.message}`)
+      }
+
+      // 刷新列表
+      await fetchJobs()
+    } catch (error) {
+      console.error('Dispatch error:', error)
+      alert(error instanceof Error ? error.message : '分发失败')
+    } finally {
+      setDispatchingIds(prev => prev.filter(id => id !== jobId))
+      setDispatching(false)
+    }
+  }
+
+  // 批量分发
+  const handleBatchDispatch = async () => {
+    if (selectedIds.length === 0) {
+      alert('请先选择要分发的任务')
+      return
+    }
+
+    if (!confirm(`确定要分发 ${selectedIds.length} 个任务吗？`)) {
+      return
+    }
+
+    try {
+      setDispatching(true)
+
+      const res = await fetch('/api/dispatch-jobs/batch-dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedIds }),
+      })
+
+      const data = await res.json()
+
+      if (res.ok) {
+        alert(data.message || '批量分发完成')
+        setSelectedIds([])
+        await fetchJobs()
+      } else {
+        throw new Error(data.error || '批量分发失败')
+      }
+    } catch (error) {
+      console.error('Batch dispatch error:', error)
+      alert(error instanceof Error ? error.message : '批量分发失败')
+    } finally {
+      setDispatching(false)
+    }
+  }
+
   const selectedJob = jobs.find(j => j.id === selectedJobId)
 
   return (
@@ -147,19 +217,32 @@ export default function DistributionPage() {
             共 {jobs.length} 条
           </span>
           {selectedIds.length > 0 && (
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => handleDelete(selectedIds)}
-              disabled={deleting}
-            >
-              {deleting ? (
-                <Loader2 className="w-4 h-4 animate-spin mr-1" />
-              ) : (
-                <Trash2 className="w-4 h-4 mr-1" />
-              )}
-              删除 ({selectedIds.length})
-            </Button>
+            <>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={handleBatchDispatch}
+                disabled={dispatching}
+              >
+                {dispatching ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-1" />
+                ) : null}
+                批量分发 ({selectedIds.length})
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => handleDelete(selectedIds)}
+                disabled={deleting}
+              >
+                {deleting ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-1" />
+                ) : (
+                  <Trash2 className="w-4 h-4 mr-1" />
+                )}
+                删除 ({selectedIds.length})
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -246,14 +329,19 @@ export default function DistributionPage() {
                           >
                             详情
                           </Button>
-                          {job.status === 'FAILURE' && (
+                          {(job.status === 'PENDING' || job.status === 'FAILURE') && (
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => alert('重试任务: ' + job.id)}
+                              onClick={() => handleDispatch(job.id)}
+                              disabled={dispatchingIds.includes(job.id)}
                             >
-                              <RefreshCw className="w-4 h-4" />
-                              重试
+                              {dispatchingIds.includes(job.id) ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <RefreshCw className="w-4 h-4" />
+                              )}
+                              {job.status === 'PENDING' ? '分发' : '重试'}
                             </Button>
                           )}
                         </div>
@@ -369,13 +457,21 @@ export default function DistributionPage() {
               </div>
             </div>
             <div className="p-6 border-t border-border">
-              {selectedJob.status === 'FAILURE' && (
-                <Button className="w-full" onClick={() => {
-                  alert('重试任务: ' + selectedJob.id)
-                  setSelectedJobId(null)
-                }}>
-                  <RefreshCw className="w-4 h-4" />
-                  重新发布
+              {(selectedJob.status === 'PENDING' || selectedJob.status === 'FAILURE') && (
+                <Button
+                  className="w-full"
+                  onClick={async () => {
+                    await handleDispatch(selectedJob.id)
+                    setSelectedJobId(null)
+                  }}
+                  disabled={dispatchingIds.includes(selectedJob.id)}
+                >
+                  {dispatchingIds.includes(selectedJob.id) ? (
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                  ) : (
+                    <RefreshCw className="w-4 h-4 mr-2" />
+                  )}
+                  {selectedJob.status === 'PENDING' ? '立即分发' : '重新分发'}
                 </Button>
               )}
             </div>
