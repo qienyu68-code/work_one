@@ -14,6 +14,7 @@ interface Topic {
   originalMpName: string
   title: string
   url: string | null
+  bookName?: string
   readCount: number
   likeCount: number
   pipelineStatus: 'NEW' | 'FETCHED' | 'IN_REVIEW' | 'DISTRIBUTED'
@@ -460,6 +461,7 @@ export default function TopicsPage() {
                     </th>
                     <th className="text-left p-4 text-sm font-medium text-muted-foreground">ID</th>
                     <th className="text-left p-4 text-sm font-medium text-muted-foreground">公众号</th>
+                    <th className="text-left p-4 text-sm font-medium text-muted-foreground">书籍</th>
                     <th className="text-left p-4 text-sm font-medium text-muted-foreground">标题</th>
                     <th className="text-left p-4 text-sm font-medium text-muted-foreground">原文链接</th>
                     <th className="text-center p-4 text-sm font-medium text-muted-foreground">Excel阅读数</th>
@@ -485,6 +487,9 @@ export default function TopicsPage() {
                       </td>
                       <td className="p-4">
                         <div className="font-medium text-sm">{topic.originalMpName}</div>
+                      </td>
+                      <td className="p-4">
+                        <div className="text-sm text-muted-foreground">{topic.bookName || '-'}</div>
                       </td>
                       <td className="p-4">
                         <div className="font-medium text-sm max-w-md line-clamp-2">{topic.title}</div>
